@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Result Portal – Login</title>
+  <meta name="description" content="Secure login for the Student Result Management Portal. Access your academic results or manage the system as an admin." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body class="login-body">
+
+  <!-- Animated background blobs -->
+  <div class="bg-blob blob-1"></div>
+  <div class="bg-blob blob-2"></div>
+  <div class="bg-blob blob-3"></div>
+
+  <div class="login-container">
+
+    <!-- Logo / Branding -->
+    <div class="login-logo">
+      <div class="logo-icon">🎓</div>
+      <h1 class="login-title">Student Result Portal</h1>
+      <p class="login-subtitle">Empowering academic transparency</p>
+    </div>
+
+    <!-- Flash Messages (success / error notifications) -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category }}">
+            <span class="alert-icon">{{ '✓' if category == 'success' else '⚠' }}</span>
+            {{ message }}
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <!-- Login Card -->
+    <div class="login-card">
+      <h2 class="card-heading">Welcome Back</h2>
+      <p class="card-subheading">Sign in to your account</p>
+
+      <form method="POST" action="{{ url_for('login') }}" class="login-form" id="loginForm">
+
+        <!-- Username Field -->
+        <div class="form-group">
+          <label for="username" class="form-label">Username</label>
+          <div class="input-wrapper">
+            <span class="input-icon">👤</span>
+            <input
+              type="text"
+              id="username"
+              name="username"
+              class="form-input"
+              placeholder="Enter your username"
+              required
+              autocomplete="username"
+            />
+          </div>
+        </div>
+
+        <!-- Password Field -->
+        <div class="form-group">
+          <label for="password" class="form-label">Password</label>
+          <div class="input-wrapper">
+            <span class="input-icon">🔒</span>
+            <input
+              type="password"
+              id="password"
+              name="password"
+              class="form-input"
+              placeholder="Enter your password"
+              required
+              autocomplete="current-password"
+            />
+            <!-- Toggle password visibility -->
+            <button type="button" class="toggle-pass" onclick="togglePassword()" aria-label="Toggle password visibility">
+              <span id="eyeIcon">👁</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Submit Button -->
+        <button type="submit" class="btn btn-primary btn-full" id="loginBtn">
+          <span class="btn-text">Sign In</span>
+          <span class="btn-arrow">→</span>
+        </button>
+      </form>
+
+      <!-- Credentials hint box -->
+      <div class="credentials-hint">
+        <p class="hint-title">🔑 Default Credentials</p>
+        <div class="hint-grid">
+          <div class="hint-item">
+            <span class="hint-label">Admin</span>
+            <code>admin / admin123</code>
+          </div>
+          <div class="hint-item">
+            <span class="hint-label">Student</span>
+            <code>Set by admin</code>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <p class="login-footer">© 2024 Student Result Portal. All rights reserved.</p>
+  </div>
+
+  <script>
+    /**
+     * Toggles between showing and hiding the password field.
+     * Changes the input type between 'password' and 'text'.
+     */
+    function togglePassword() {
+      const passInput = document.getElementById('password');
+      const eyeIcon   = document.getElementById('eyeIcon');
+      if (passInput.type === 'password') {
+        passInput.type = 'text';
+        eyeIcon.textContent = '🙈';
+      } else {
+        passInput.type = 'password';
+        eyeIcon.textContent = '👁';
+      }
+    }
+
+    /**
+     * Adds a loading state to the login button when the form is submitted.
+     * This gives the user visual feedback that something is happening.
+     */
+    document.getElementById('loginForm').addEventListener('submit', function () {
+      const btn = document.getElementById('loginBtn');
+      btn.classList.add('loading');
+      btn.querySelector('.btn-text').textContent = 'Signing in...';
+    });
+
+    /**
+     * Auto-hides flash messages after 5 seconds.
+     */
+    setTimeout(() => {
+      document.querySelectorAll('.alert').forEach(el => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-10px)';
+        setTimeout(() => el.remove(), 400);
+      });
+    }, 5000);
+  </script>
+</body>
+</html>

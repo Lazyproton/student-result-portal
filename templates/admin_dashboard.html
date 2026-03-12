@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Admin Dashboard – Student Result Portal</title>
+    <meta name="description" content="Admin control panel to manage students and their academic results." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+        rel="stylesheet" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+
+<body class="dashboard-body">
+
+    <!-- ═══════════════════════════════════════════
+       TOP NAVIGATION BAR
+  ═══════════════════════════════════════════ -->
+    <nav class="navbar">
+        <div class="navbar-brand">
+            <span class="nav-logo">🎓</span>
+            <span class="nav-title">Student Result Portal</span>
+        </div>
+        <div class="navbar-right">
+            <span class="nav-badge admin-badge">👑 Admin</span>
+            <span class="nav-user">{{ username }}</span>
+            <a href="{{ url_for('logout') }}" class="btn btn-outline-sm">Logout</a>
+        </div>
+    </nav>
+
+    <!-- Page Container -->
+    <div class="page-container">
+
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="flash-container">
+            {% for category, message in messages %}
+            <div class="alert alert-{{ category }}">
+                <span class="alert-icon">{{ '✓' if category == 'success' else '⚠' }}</span>
+                {{ message }}
+                <button class="alert-close" onclick="this.parentElement.remove()">×</button>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% endwith %}
+
+        <!-- ═══════════════════════════════════════
+         SUMMARY STAT CARDS
+    ═══════════════════════════════════════ -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-icon">👥</div>
+                <div class="stat-info">
+                    <p class="stat-number">{{ students | length }}</p>
+                    <p class="stat-label">Total Students</p>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">📋</div>
+                <div class="stat-info">
+                    <p class="stat-number">{{ results | length }}</p>
+                    <p class="stat-label">Total Results</p>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">📚</div>
+                <div class="stat-info">
+                    <p class="stat-number">
+                        {% set sems = results | map(attribute='semester') | list %}
+                        {% if sems %}{{ sems | max }}{% else %}0{% endif %}
+                    </p>
+                    <p class="stat-label">Max Semester</p>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">✅</div>
+                <div class="stat-info">
+                    <p class="stat-number">
+                        {% set pass_count = [] %}
+                        {% for r in results %}
+                        {% if r.marks_obtained / r.total_marks * 100 >= 40 %}
+                        {% if pass_count.append(1) %}{% endif %}
+                        {% endif %}
+                        {% endfor %}
+                        {{ pass_count | length }}
+                    </p>
+                    <p class="stat-label">Passed Subjects</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════
+         TWO-COLUMN ACTION FORMS
+    ═══════════════════════════════════════ -->
+        <div class="forms-grid">
+
+            <!-- ─── Add Student Form ─── -->
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">
+                        <span class="card-title-icon">➕</span> Add New Student
+                    </h2>
+                </div>
+                <form method="POST" action="{{ url_for('add_student') }}" class="form" id="addStudentForm">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">Full Name</label>
+                            <input type="text" name="name" class="form-input" placeholder="e.g. Rahul Sharma"
+                                required />
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Roll Number</label>
+                            <input type="text" name="roll_number" class="form-input" placeholder="e.g. CS2024001"
+                                required />
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Email Address</label>
+                        <input type="email" name="email" class="form-input" placeholder="student@college.edu"
+                            required />
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">Username (for login)</label>
+                            <input type="text" name="username" class="form-input" placeholder="e.g. rahul_sharma"
+                                required />
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Password</label>
+                            <input type="text" name="password" class="form-input" placeholder="Initial password"
+                                required />
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary" id="addStudentBtn">
+                        ➕ Add Student
+                    </button>
+                </form>
+            </div>
+
+            <!-- ─── Add Result Form ─── -->
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">
+                        <span class="card-title-icon">📊</span> Add Result
+                    </h2>
+                </div>
+                <form method="POST" action="{{ url_for('add_result') }}" class="form" id="addResultForm">
+                    <div class="form-group">
+                        <label class="form-label">Select Student</label>
+                        <select name="student_id" class="form-input form-select" required>
+                            <option value="" disabled selected>-- Choose a student --</option>
+                            {% for student in students %}
+                            <option value="{{ student.id }}">{{ student.name }} ({{ student.roll_number }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">Subject Name</label>
+                            <input type="text" name="subject" class="form-input" placeholder="e.g. Mathematics"
+                                required />
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Semester</label>
+                            <select name="semester" class="form-input form-select" required>
+                                <option value="" disabled selected>Sem</option>
+                                {% for i in range(1, 9) %}
+                                <option value="{{ i }}">Semester {{ i }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">Marks Obtained</label>
+                            <input type="number" name="marks_obtained" class="form-input" placeholder="e.g. 75" min="0"
+                                step="0.5" required />
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Total Marks</label>
+                            <input type="number" name="total_marks" class="form-input" placeholder="e.g. 100" min="1"
+                                step="0.5" required />
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-green" id="addResultBtn">
+                        📊 Add Result
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════
+         STUDENTS TABLE
+    ═══════════════════════════════════════ -->
+        <div class="card table-card">
+            <div class="card-header">
+                <h2 class="card-title"><span class="card-title-icon">👥</span> All Students</h2>
+                <div class="search-box">
+                    <input type="text" id="studentSearch" class="search-input" placeholder="🔍 Search students..."
+                        oninput="filterTable('studentsTable', this.value)" />
+                </div>
+            </div>
+
+            {% if students %}
+            <div class="table-wrapper">
+                <table class="data-table" id="studentsTable">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Name</th>
+                            <th>Roll Number</th>
+                            <th>Email</th>
+                            <th>Username</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for student in students %}
+                        <tr>
+                            <td class="row-num">{{ loop.index }}</td>
+                            <td><strong>{{ student.name }}</strong></td>
+                            <td><span class="badge badge-blue">{{ student.roll_number }}</span></td>
+                            <td class="email-cell">{{ student.email }}</td>
+                            <td><code>{{ student.username }}</code></td>
+                            <td>
+                                <button type="button" class="btn btn-danger-sm"
+                                    onclick="confirmDelete('{{ url_for('delete_student', student_id=student.id) }}', 'Delete {{ student.name }} and ALL their results?')">
+                                    🗑 Delete
+                                </button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="empty-state">
+                <div class="empty-icon">👤</div>
+                <p>No students added yet. Use the form above to add your first student.</p>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- ═══════════════════════════════════════
+         RESULTS TABLE
+    ═══════════════════════════════════════ -->
+        <div class="card table-card">
+            <div class="card-header">
+                <h2 class="card-title"><span class="card-title-icon">📋</span> All Results</h2>
+                <div class="search-box">
+                    <input type="text" id="resultSearch" class="search-input" placeholder="🔍 Search results..."
+                        oninput="filterTable('resultsTable', this.value)" />
+                </div>
+            </div>
+
+            {% if results %}
+            <div class="table-wrapper">
+                <table class="data-table" id="resultsTable">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Student</th>
+                            <th>Roll No.</th>
+                            <th>Subject</th>
+                            <th>Semester</th>
+                            <th>Marks</th>
+                            <th>Total</th>
+                            <th>Percentage</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for result in results %}
+                        {% set percentage = (result.marks_obtained / result.total_marks * 100) | round(2) %}
+                        {% set is_fail = percentage < 40 %} <tr class="{{ 'row-fail' if is_fail else '' }}">
+                            <td class="row-num">{{ loop.index }}</td>
+                            <td><strong>{{ result.name }}</strong></td>
+                            <td><span class="badge badge-blue">{{ result.roll_number }}</span></td>
+                            <td>{{ result.subject }}</td>
+                            <td><span class="badge badge-purple">Sem {{ result.semester }}</span></td>
+                            <td>{{ result.marks_obtained }}</td>
+                            <td>{{ result.total_marks }}</td>
+                            <td>
+                                <span class="percentage-pill {{ 'pill-fail' if is_fail else 'pill-pass' }}">
+                                    {{ percentage }}%
+                                </span>
+                            </td>
+                            <td>
+                                <span class="status-badge {{ 'status-fail' if is_fail else 'status-pass' }}">
+                                    {{ '✗ Fail' if is_fail else '✓ Pass' }}
+                                </span>
+                            </td>
+                            <td class="actions-cell">
+                                <!-- Edit Button: Opens the edit modal and fills it with this result's data -->
+                                <button class="btn btn-edit-sm"
+                                    onclick="openEditModal({{ result.id }}, '{{ result.subject }}', {{ result.marks_obtained }}, {{ result.total_marks }}, {{ result.semester }})">
+                                    ✏ Edit
+                                </button>
+
+                                <!-- Delete Button -->
+                                <button type="button" class="btn btn-danger-sm"
+                                    onclick="confirmDelete('{{ url_for('delete_result', result_id=result.id) }}', 'Delete this result entry?')">
+                                    🗑
+                                </button>
+                            </td>
+                            </tr>
+                            {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="empty-state">
+                <div class="empty-icon">📊</div>
+                <p>No results added yet. Add students first, then use the form above to enter results.</p>
+            </div>
+            {% endif %}
+        </div>
+
+    </div><!-- /page-container -->
+
+    <!-- ═══════════════════════════════════════
+       EDIT RESULT MODAL
+  ═══════════════════════════════════════ -->
+    <div id="editModal" class="modal-overlay" onclick="closeModalOnOverlay(event)">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h3 class="modal-title">✏ Edit Result</h3>
+                <button class="modal-close" onclick="closeEditModal()">×</button>
+            </div>
+            <form method="POST" id="editForm" class="form">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Subject</label>
+                        <input type="text" name="subject" id="editSubject" class="form-input" required />
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Semester</label>
+                        <select name="semester" id="editSemester" class="form-input form-select" required>
+                            {% for i in range(1, 9) %}
+                            <option value="{{ i }}">Semester {{ i }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Marks Obtained</label>
+                        <input type="number" name="marks_obtained" id="editMarks" class="form-input" min="0" step="0.5"
+                            required />
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Total Marks</label>
+                        <input type="number" name="total_marks" id="editTotal" class="form-input" min="1" step="0.5"
+                            required />
+                    </div>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-outline" onclick="closeEditModal()">Cancel</button>
+                    <button type="submit" class="btn btn-primary">💾 Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+       DELETE CONFIRMATION MODAL
+  ═══════════════════════════════════════ -->
+    <div id="deleteModal" class="modal-overlay" onclick="closeDeleteOnOverlay(event)">
+        <div class="modal-box" style="max-width:420px; text-align:center;">
+            <div class="modal-header">
+                <h3 class="modal-title">⚠ Confirm Delete</h3>
+                <button class="modal-close" onclick="closeDeleteModal()">×</button>
+            </div>
+            <p id="deleteMessage" style="color:#cbd5e1; margin:12px 0 24px; font-size:14px;"></p>
+            <form method="POST" id="deleteForm">
+                <div class="modal-actions" style="justify-content:center;">
+                    <button type="button" class="btn btn-outline" onclick="closeDeleteModal()">Cancel</button>
+                    <button type="submit" class="btn btn-danger-sm" style="padding:10px 24px; font-size:14px;">🗑 Yes,
+                        Delete</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * Opens the edit modal and pre-fills it with the result data.
+         * @param {number} id - The result ID in the database
+         * @param {string} subject - Subject name
+         * @param {number} marks - Marks obtained
+         * @param {number} total - Total marks
+         * @param {number} semester - Semester number
+         */
+        function openEditModal(id, subject, marks, total, semester) {
+            // Set the form's action URL to the correct route with the result ID
+            document.getElementById('editForm').action = `/admin/edit_result/${id}`;
+
+            // Fill the form fields with existing data
+            document.getElementById('editSubject').value = subject;
+            document.getElementById('editMarks').value = marks;
+            document.getElementById('editTotal').value = total;
+            document.getElementById('editSemester').value = semester;
+
+            // Show the modal
+            document.getElementById('editModal').classList.add('active');
+            document.body.style.overflow = 'hidden'; // Prevent background scrolling
+        }
+
+        /**
+         * Closes the edit modal and re-enables page scroll.
+         */
+        function closeEditModal() {
+            document.getElementById('editModal').classList.remove('active');
+            document.body.style.overflow = '';
+        }
+
+        /**
+         * Closes the modal when user clicks outside the modal box (on the dark overlay).
+         */
+        function closeModalOnOverlay(event) {
+            if (event.target === document.getElementById('editModal')) {
+                closeEditModal();
+            }
+        }
+
+        /**
+         * Filters table rows in real-time based on a search query.
+         * @param {string} tableId - The ID of the <table> element to filter
+         * @param {string} query - The search string typed by the user
+         */
+        function filterTable(tableId, query) {
+            const table = document.getElementById(tableId);
+            const rows = table.querySelectorAll('tbody tr');
+            const q = query.toLowerCase().trim();
+
+            rows.forEach(row => {
+                // Check if any cell in the row contains the search text
+                const text = row.textContent.toLowerCase();
+                row.style.display = text.includes(q) ? '' : 'none';
+            });
+        }
+
+        /**
+         * Opens the delete confirmation modal.
+         * @param {string} actionUrl - The URL to POST the delete request to
+         * @param {string} message - Confirmation message to display
+         */
+        function confirmDelete(actionUrl, message) {
+            document.getElementById('deleteForm').action = actionUrl;
+            document.getElementById('deleteMessage').textContent = message;
+            document.getElementById('deleteModal').classList.add('active');
+            document.body.style.overflow = 'hidden';
+        }
+
+        /**
+         * Closes the delete confirmation modal.
+         */
+        function closeDeleteModal() {
+            document.getElementById('deleteModal').classList.remove('active');
+            document.body.style.overflow = '';
+        }
+
+        /**
+         * Closes delete modal when clicking outside the modal box.
+         */
+        function closeDeleteOnOverlay(event) {
+            if (event.target === document.getElementById('deleteModal')) {
+                closeDeleteModal();
+            }
+        }
+
+        /**
+         * Auto-dismisses flash messages after 5 seconds.
+         */
+        setTimeout(() => {
+            document.querySelectorAll('.alert').forEach(el => {
+                el.style.opacity = '0';
+                el.style.transform = 'translateY(-10px)';
+                setTimeout(() => el.remove(), 400);
+            });
+        }, 5000);
+    </script>
+
+</body>
+
+</html>

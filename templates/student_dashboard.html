@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>My Results – Student Result Portal</title>
+    <meta name="description" content="View your academic results semester-wise with percentage and pass/fail status." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+        rel="stylesheet" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+
+<body class="dashboard-body">
+
+    <!-- ═══════════════════════════════════════════
+       TOP NAVIGATION BAR
+  ═══════════════════════════════════════════ -->
+    <nav class="navbar">
+        <div class="navbar-brand">
+            <span class="nav-logo">🎓</span>
+            <span class="nav-title">Student Result Portal</span>
+        </div>
+        <div class="navbar-right">
+            <span class="nav-badge student-badge">🎓 Student</span>
+            <span class="nav-user">{{ username }}</span>
+            <a href="{{ url_for('logout') }}" class="btn btn-outline-sm">Logout</a>
+        </div>
+    </nav>
+
+    <div class="page-container">
+
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="flash-container">
+            {% for category, message in messages %}
+            <div class="alert alert-{{ category }}">
+                <span class="alert-icon">{{ '✓' if category == 'success' else '⚠' }}</span>
+                {{ message }}
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% endwith %}
+
+        <!-- ═══════════════════════════════════════
+         STUDENT PROFILE + OVERVIEW CARD
+    ═══════════════════════════════════════ -->
+        <div class="student-hero">
+            <!-- Student Info -->
+            <div class="student-profile-card card">
+                <div class="student-avatar">
+                    <!-- Generate initials from student name -->
+                    {{ student.name.split()[0][0] }}{{ student.name.split()[-1][0] if student.name.split() | length > 1
+                    else '' }}
+                </div>
+                <div class="student-info">
+                    <h1 class="student-name">{{ student.name }}</h1>
+                    <p class="student-roll">📋 Roll No: <strong>{{ student.roll_number }}</strong></p>
+                    <p class="student-email">✉ {{ student.email }}</p>
+                </div>
+            </div>
+
+            <!-- CGPA / Summary Card -->
+            <div class="cgpa-card card">
+                <p class="cgpa-label">Overall Performance</p>
+                {% if semesters %}
+                <!-- The circular progress for CGPA -->
+                <div class="cgpa-ring-wrapper">
+                    <svg class="cgpa-ring" viewBox="0 0 120 120">
+                        <circle class="ring-bg" cx="60" cy="60" r="50" />
+                        <circle class="ring-fill" cx="60" cy="60" r="50"
+                            style="stroke-dashoffset: calc(314 - (314 * {{ overall_percentage }}) / 100);" />
+                    </svg>
+                    <div class="cgpa-center">
+                        <span class="cgpa-number">{{ cgpa }}</span>
+                        <span class="cgpa-scale">/ 10</span>
+                    </div>
+                </div>
+                <div class="cgpa-stats">
+                    <div class="cgpa-stat">
+                        <span class="cgpa-stat-val">{{ overall_percentage }}%</span>
+                        <span class="cgpa-stat-lbl">Overall %</span>
+                    </div>
+                    <div class="cgpa-divider"></div>
+                    <div class="cgpa-stat">
+                        <span class="cgpa-stat-val">{{ semesters | length }}</span>
+                        <span class="cgpa-stat-lbl">Semesters</span>
+                    </div>
+                    <div class="cgpa-divider"></div>
+                    <div class="cgpa-stat">
+                        <span class="cgpa-stat-val">
+                            {% set total_subs = [] %}
+                            {% for sem, rlist in semesters.items() %}
+                            {% for r in rlist %}
+                            {% if total_subs.append(1) %}{% endif %}
+                            {% endfor %}
+                            {% endfor %}
+                            {{ total_subs | length }}
+                        </span>
+                        <span class="cgpa-stat-lbl">Subjects</span>
+                    </div>
+                </div>
+                <!-- Grade Badge -->
+                <div class="grade-badge
+            {% if overall_percentage >= 75 %}grade-o
+            {% elif overall_percentage >= 65 %}grade-a
+            {% elif overall_percentage >= 55 %}grade-b
+            {% elif overall_percentage >= 45 %}grade-c
+            {% elif overall_percentage >= 40 %}grade-d
+            {% else %}grade-f{% endif %}
+          ">
+                    {% if overall_percentage >= 75 %}🏆 Outstanding
+                    {% elif overall_percentage >= 65 %}⭐ Excellent
+                    {% elif overall_percentage >= 55 %}👍 Good
+                    {% elif overall_percentage >= 45 %}📘 Average
+                    {% elif overall_percentage >= 40 %}✅ Satisfactory
+                    {% else %}⚠ Needs Improvement{% endif %}
+                </div>
+                {% else %}
+                <div class="no-results-summary">
+                    <p>📊 No results available yet.</p>
+                    <p class="no-results-sub">Your results will appear here once your teacher adds them.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════
+         SEMESTER-WISE RESULTS
+    ═══════════════════════════════════════ -->
+        {% if semesters %}
+        {% for sem_num in semesters | sort %}
+        {% set sem_results = semesters[sem_num] %}
+
+        <!-- Calculate semester-level stats -->
+        {% set sem_obtained = [] %}
+        {% set sem_total = [] %}
+        {% set sem_pass = [] %}
+        {% for r in sem_results %}
+        {% if sem_obtained.append(r.marks_obtained) %}{% endif %}
+        {% if sem_total.append(r.total_marks) %}{% endif %}
+        {% if r.status == 'Pass' %}{% if sem_pass.append(1) %}{% endif %}{% endif %}
+        {% endfor %}
+
+        {% set sem_pct = 0 %}
+        {% if sem_total | sum > 0 %}
+        {% set sem_pct = ((sem_obtained | sum) / (sem_total | sum) * 100) | round(2) %}
+        {% endif %}
+
+        <div class="card semester-card">
+            <div class="semester-header">
+                <div class="semester-title-group">
+                    <h2 class="semester-title">Semester {{ sem_num }}</h2>
+                    <span class="semester-subtitle">{{ sem_results | length }} subject(s)</span>
+                </div>
+                <div class="semester-summary">
+                    <span class="sem-pct-pill {{ 'pill-fail' if sem_pct < 40 else 'pill-pass' }}">
+                        {{ sem_pct }}% overall
+                    </span>
+                    <span class="sem-pass-count">
+                        ✓ {{ sem_pass | length }}/{{ sem_results | length }} passed
+                    </span>
+                </div>
+            </div>
+
+            <div class="table-wrapper">
+                <table class="data-table results-table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Subject</th>
+                            <th>Marks Obtained</th>
+                            <th>Total Marks</th>
+                            <th>Percentage</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for result in sem_results %}
+                        <tr class="{{ 'row-fail' if result.status == 'Fail' else '' }}">
+                            <td class="row-num">{{ loop.index }}</td>
+                            <td><strong>{{ result.subject }}</strong></td>
+                            <td>
+                                <!-- Marks out of total shown as a small progress bar -->
+                                <div class="marks-cell">
+                                    <span class="marks-num">{{ result.marks_obtained }}</span>
+                                    <div class="marks-bar-bg">
+                                        <div class="marks-bar-fill {{ 'bar-fail' if result.status == 'Fail' else 'bar-pass' }}"
+                                            style="width: {{ result.percentage }}%">
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>{{ result.total_marks }}</td>
+                            <td>
+                                <span
+                                    class="percentage-pill {{ 'pill-fail' if result.status == 'Fail' else 'pill-pass' }}">
+                                    {{ result.percentage }}%
+                                </span>
+                            </td>
+                            <td>
+                                <span
+                                    class="status-badge {{ 'status-fail' if result.status == 'Fail' else 'status-pass' }}">
+                                    {{ '✗ Fail' if result.status == 'Fail' else '✓ Pass' }}
+                                </span>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        {% endfor %}
+
+        {% else %}
+        <!-- Shown when student has no results yet -->
+        <div class="card">
+            <div class="empty-state">
+                <div class="empty-icon">📚</div>
+                <p>No results have been added for you yet.</p>
+                <p class="empty-sub">Please contact your administrator to add your subject results.</p>
+            </div>
+        </div>
+        {% endif %}
+
+    </div><!-- /page-container -->
+
+    <script>
+        /**
+         * Auto-dismisses flash messages after 5 seconds.
+         */
+        setTimeout(() => {
+            document.querySelectorAll('.alert').forEach(el => {
+                el.style.opacity = '0';
+                el.style.transform = 'translateY(-10px)';
+                setTimeout(() => el.remove(), 400);
+            });
+        }, 5000);
+
+        /**
+         * Animates the CGPA ring on page load by applying a CSS transition.
+         * The actual stroke-dashoffset is set via inline style from Jinja,
+         * but we add a brief delay to trigger the animation visually.
+         */
+        window.addEventListener('load', () => {
+            const ring = document.querySelector('.ring-fill');
+            if (ring) {
+                ring.style.transition = 'stroke-dashoffset 1.5s ease-in-out';
+            }
+        });
+    </script>
+
+</body>
+
+</html>
